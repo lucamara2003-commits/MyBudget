@@ -98,3 +98,36 @@
 .ai-note>b{font-size:13px}
 .ai-alert{color:#f5c46b!important}
 @media(max-width:390px){.ai-metrics{grid-template-columns:1fr}.ai-metric small{min-height:0}}
+
+/* Annual interactive spending trend */
+.trend-legend{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 8px;color:var(--muted);font-size:10px}
+.trend-legend span{display:inline-flex;align-items:center;gap:5px}
+.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+.legend-dot.green{background:#35CFA0}.legend-dot.amber{background:#F4BC55}
+.legend-line{display:inline-block;width:15px;border-top:2px dashed #D9E4F2}
+.annual-trend-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.trend-axis{stroke:#3A4B61;stroke-width:1}
+.trend-average-line{stroke:#E3EAF4;stroke-width:1.6;stroke-dasharray:5 4;opacity:.95}
+.trend-average-label-bg{fill:#34445B}
+.trend-average-label{fill:#F4F7FB;font-size:8px;font-weight:800}
+.trend-month-label{fill:#9BA9BC;font-size:10px}
+.trend-selected-value{fill:#FFFFFF;font-size:9px;font-weight:800}
+.trend-bar{cursor:pointer;outline:none}
+.trend-bar:focus rect:nth-of-type(2){stroke:#FFFFFF;stroke-width:2}
+.trend-bar.selected rect:nth-of-type(2){stroke:#FFFFFF;stroke-width:1.5}
+.trend-average-caption{font-size:11px;color:var(--muted);margin:7px 0 10px}
+.trend-average-caption b{color:#F3F6FB}
+.trend-details{margin:8px 0 14px}
+.trend-detail-card{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#1B2B40;border:1px solid #354B64;border-radius:13px;padding:12px}
+.trend-detail-card small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px;text-transform:capitalize}
+.trend-detail-card strong{display:block;font-size:21px}
+.trend-detail-diff{text-align:right}
+.trend-detail-diff b{display:block;font-size:13px}
+.trend-detail-diff.negative{color:#F4BC55}.trend-detail-diff.positive{color:#39D49A}
+.trend-hint{color:var(--muted);font-size:11px;padding:8px 2px}
+.ai-recurring-list{margin-top:12px;padding:12px;border:1px solid #2D4056;border-radius:12px}
+.ai-recurring-list>b{font-size:12px}
+.ai-recurring-list>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #29394D;font-size:12px}
+.ai-recurring-list>div:last-child{border-bottom:0}
+.ai-recurring-list small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.ai-recurring-list strong{white-space:nowrap}

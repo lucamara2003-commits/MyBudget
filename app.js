@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), KEY="my-budget-v1";
 const today=new Date(), monthKey=d=>d.slice(0,7), periodKey=d=>{const [y,m,day]=d.split("-").map(Number);const date=new Date(Date.UTC(y,m-1,1));if(day<=9)date.setUTCMonth(date.getUTCMonth()-1);return date.toISOString().slice(0,7)}, euro=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n);
-let chartCategoryId=null, chartDescriptionKey=null;
+let chartCategoryId=null, chartDescriptionKey=null, selectedHistoryMonth=null;
 let data={categories:[{id:"c1",name:"Benzina",limit:300},{id:"c2",name:"Spesa",limit:350},{id:"c3",name:"Uscite",limit:150},{id:"c4",name:"Bollette",limit:200},{id:"c5",name:"Altro",limit:100}],expenses:[],savings:[],incomes:[]},editing=null,editingExpenseId=null;
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[],incomes:Array.isArray(saved.incomes)?saved.incomes:[]}}catch{}
 $("month").value=periodKey(today.toISOString().slice(0,10));$("date").value=today.toISOString().slice(0,10);
@@ -125,6 +125,46 @@ function periodSpent(key){
 function savingsForPeriod(key){
   return data.savings.find(s=>s.period===key);
 }
+
+function renderSpendingTrend(year,keys,totals){
+  const recorded=keys.map((key,i)=>({key,amount:totals[i],count:expensesForPeriod(key).length})).filter(x=>x.count>0);
+  const average=recorded.length?recorded.reduce((s,x)=>s+x.amount,0)/recorded.length:0;
+  const max=Math.max(1,...totals,average)*1.18;
+  const W=360,H=210,left=12,right=10,top=18,bottom=36;
+  const plotH=H-top-bottom,plotW=W-left-right,step=plotW/12,barW=Math.min(18,step*.62);
+  const y=value=>top+plotH-(value/max)*plotH;
+  const avgY=y(average);
+  const bars=keys.map((key,i)=>{
+    const value=totals[i],x=left+i*step+(step-barW)/2,barY=y(value),height=Math.max(0,top+plotH-barY);
+    const isRecorded=expensesForPeriod(key).length>0;
+    const isSelected=selectedHistoryMonth===key;
+    const fill=isSelected?"#78F0C0":(value>average&&isRecorded?"#F4BC55":"#35CFA0");
+    return `<g class="trend-bar ${isSelected?"selected":""}" data-trend-month="${key}" tabindex="${isRecorded?0:-1}" role="${isRecorded?"button":"img"}" aria-label="${periodLabel(key)}: ${euro(value)}">
+      <rect x="${x-3}" y="${top}" width="${barW+6}" height="${plotH}" rx="5" fill="transparent"/>
+      <rect x="${x}" y="${barY}" width="${barW}" height="${height}" rx="5" fill="${isRecorded?fill:"#26364B"}" opacity="${isRecorded?1:.6}"/>
+      <text x="${x+barW/2}" y="${H-12}" text-anchor="middle" class="trend-month-label">${key.slice(5,7)}</text>
+      ${isSelected?`<text x="${x+barW/2}" y="${Math.max(12,barY-7)}" text-anchor="middle" class="trend-selected-value">${Math.round(value)}</text>`:""}
+    </g>`;
+  }).join("");
+  const avgLine=recorded.length?`<line x1="${left}" y1="${avgY}" x2="${W-right}" y2="${avgY}" class="trend-average-line"/><rect x="${W-100}" y="${Math.max(2,avgY-17)}" width="88" height="15" rx="6" class="trend-average-label-bg"/><text x="${W-56}" y="${Math.max(13,avgY-6)}" text-anchor="middle" class="trend-average-label">MEDIA ${Math.round(average)}</text>`:"";
+  $("spendingTrend").innerHTML=`
+    <div class="trend-title">Andamento delle spese mensili · ${year}</div>
+    <div class="trend-legend"><span><i class="legend-dot green"></i>Mese sotto media</span><span><i class="legend-dot amber"></i>Mese sopra media</span><span><i class="legend-line"></i>Media</span></div>
+    <svg class="annual-trend-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Grafico interattivo delle spese mensili">
+      <line x1="${left}" y1="${top+plotH}" x2="${W-right}" y2="${top+plotH}" class="trend-axis"/>
+      ${avgLine}${bars}
+    </svg>
+    <div class="trend-average-caption">${recorded.length?`Media: <b>${euro(average)}</b> · calcolata sui ${recorded.length} ${recorded.length===1?"mesi":"mesi"} con spese registrate.`:"Registra le spese per calcolare la media mensile."}</div>`;
+  const selected=recorded.find(x=>x.key===selectedHistoryMonth);
+  if(selected){
+    const diff=selected.amount-average;
+    const percent=average?diff/average*100:0;
+    $("spendingTrendDetails").innerHTML=`<div class="trend-detail-card"><div><small>${periodLabel(selected.key)} · ${selected.count} ${selected.count===1?"spesa":"spese"}</small><strong>${euro(selected.amount)}</strong></div><div class="trend-detail-diff ${diff>0?"negative":"positive"}"><small>${diff>0?"Sopra":"Sotto"} la media</small><b>${diff===0?"In linea":(diff>0?"+":"")+euro(diff)}</b><small>${diff===0?"0":(diff>0?"+":"")+percent.toFixed(1)+"%"}</small></div></div>`;
+  }else{
+    $("spendingTrendDetails").innerHTML='<div class="trend-hint">Tocca una barra per vedere l’importo esatto del mese e il confronto con la media.</div>';
+  }
+}
+
 function renderHistory(){
   const yearSelect=$("historyYear");
   const years=new Set([String(today.getFullYear())]);
@@ -151,8 +191,7 @@ function renderHistory(){
     <div class="summary-tile"><small>Spese nell'anno</small><b>${euro(yearTotal)}</b></div>
     <div class="summary-tile"><small>Risparmi registrati</small><b>${euro(savedTotal)}</b></div>
     <div class="summary-tile"><small>Proiezione risparmi annui</small><b>${recordedSavings.length?euro(projection):"—"}</b><small>${recordedSavings.length?(year<currentYear?"Consuntivo dell'anno":`Consuntivo + stima di ${missingPeriods} mesi mancanti`):"Registra almeno un mese"}</small></div>`;
-  const max=Math.max(1,...totals);
-  $("spendingTrend").innerHTML=`<div class="trend-title">Andamento delle spese mensili</div><div class="trend-bars">${keys.map((k,i)=>`<div class="trend-col" title="${periodLabel(k)}: ${euro(totals[i])}"><div class="trend-value">${totals[i]?euro(totals[i]).replace(",00",""):""}</div><div class="trend-track"><i style="height:${totals[i]/max*100}%"></i></div><small>${k.slice(5,7)}</small></div>`).join("")}</div>`;
+  renderSpendingTrend(year,keys,totals);
   $("historyMonths").innerHTML=keys.slice().reverse().map(k=>{
     const expenseTotal=periodSpent(k), saving=savingsForPeriod(k);
     const count=expensesForPeriod(k).length;
@@ -245,6 +284,46 @@ function renderIncome(){
   const recurring=incomeGroups().filter(x=>x.monthly);
   $("recurringIncome").innerHTML=recurring.length?`<div class="recurring-title">Ricorrenze riconosciute automaticamente</div>`+recurring.map(x=>`<div class="recurring-row"><div><b>${esc(x.label)}</b><small>Media ${euro(x.average)} · prossima attesa ${new Date(x.nextDate+"T12:00:00").toLocaleDateString("it-IT")}</small></div><span class="local-chip">Mensile</span></div>`).join(""):'<p class="forecast-note">Inserisci almeno due entrate simili, distanziate di circa un mese, per permettere al motore locale di riconoscere una ricorrenza.</p>';
 }
+
+function recurringExpenseGroups(){
+  const groups=new Map();
+  data.expenses.filter(e=>String(e.description||"").trim()).forEach(e=>{
+    const key=e.categoryId+"|"+normalizeName(e.description);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(e);
+  });
+  return [...groups.entries()].map(([key,rows])=>{
+    rows.sort((a,b)=>a.date.localeCompare(b.date));
+    if(rows.length<2)return null;
+    const gaps=[];
+    for(let i=1;i<rows.length;i++){
+      gaps.push((new Date(rows[i].date+"T12:00:00")-new Date(rows[i-1].date+"T12:00:00"))/86400000);
+    }
+    const monthly=gaps.every(d=>d>=25&&d<=35);
+    const bimonthly=gaps.every(d=>d>=54&&d<=66);
+    if(!monthly&&!bimonthly)return null;
+    const amounts=rows.map(x=>Number(x.amount));
+    const avg=amounts.reduce((a,b)=>a+b,0)/amounts.length;
+    const stable=amounts.every(v=>Math.abs(v-avg)<=Math.max(5,avg*.15));
+    if(!stable)return null;
+    const last=rows[rows.length-1],cat=data.categories.find(c=>c.id===last.categoryId);
+    const next=new Date(last.date+"T12:00:00");
+    next.setDate(next.getDate()+(monthly?30:60));
+    return {key,label:last.description,category:cat?.name||"Categoria",average:avg,frequency:monthly?"Mensile":"Bimestrale",nextDate:next.toISOString().slice(0,10)};
+  }).filter(Boolean);
+}
+function getSpendingPace(){
+  const key=current(),[y,m]=key.split("-").map(Number);
+  const start=new Date(y,m-1,10),end=new Date(y,m,9);
+  const now=new Date();
+  const isCurrent=periodKey(now.toISOString().slice(0,10))===key;
+  if(!isCurrent)return null;
+  const totalDays=Math.round((end-start)/86400000)+1;
+  const elapsed=Math.max(1,Math.min(totalDays,Math.floor((now-start)/86400000)+1));
+  const spentNow=monthExpenses().reduce((s,e)=>s+Number(e.amount),0);
+  return {spent:spentNow,elapsed,totalDays,projected:spentNow/elapsed*totalDays};
+}
+
 function renderAI(){
   const periods=localFinancialPeriods();
   const completed=periods.filter(p=>p.key!==current() && (p.inc>0||p.exp>0)).slice(-3);
@@ -256,6 +335,7 @@ function renderAI(){
   const avgExpenses=completed.length?completed.reduce((s,p)=>s+p.exp,0)/completed.length:currentExpenses;
   const forecastNet=avgIncome-avgExpenses;
   const recurring=incomeGroups().filter(x=>x.monthly);
+  const recurringOut=recurringExpenseGroups();
   const categorySpend=data.categories.map(c=>({name:c.name,amount:monthExpenses().filter(e=>e.categoryId===c.id).reduce((s,e)=>s+Number(e.amount),0)})).filter(x=>x.amount>0).sort((a,b)=>b.amount-a.amount);
   const unusual=[];
   data.categories.forEach(c=>{
@@ -276,6 +356,8 @@ function renderAI(){
   const netBasis=incomeBasis-expenseBasis;
   const projection=netBasis*12;
   const top=categorySpend[0];
+  const pace=getSpendingPace();
+  const monthlyRecurringCost=recurringOut.filter(x=>x.frequency==="Mensile").reduce((s,x)=>s+x.average,0);
   $("aiInsights").innerHTML=`
     <div class="ai-metrics">
       <div class="ai-metric"><small>Entrate del periodo</small><b>${euro(totalIncome)}</b></div>
@@ -283,8 +365,9 @@ function renderAI(){
       <div class="ai-metric"><small>Saldo entrate − spese</small><b class="${currentNet>=0?"positive":"negative"}">${euro(currentNet)}</b></div>
     </div>
     <div class="ai-forecast"><small>Saldo mensile stimato secondo lo storico</small><strong>${(completed.length||recurring.length)?euro(netBasis):"—"}</strong><p>${completed.length?`Media degli ultimi ${completed.length} periodi finanziari completi.`:recurring.length?"Basato sulle entrate ricorrenti riconosciute e sulle spese del periodo corrente.":"Servono più entrate e spese registrate per formulare una previsione attendibile."}</p></div>
-    <div class="ai-note"><b>Analisi locale</b><p>${top?`La categoria con più spese in questo periodo è ${esc(top.name)} (${euro(top.amount)}).`:"Non ci sono ancora spese sufficienti da analizzare."}</p>${unusual.map(x=>`<p class="ai-alert">Attenzione: ${esc(x.name)} è sopra la media recente di ${euro(x.now-x.avg)}.</p>`).join("")}${recurring.length?`<p>Ho riconosciuto ${recurring.length} entrata/e mensile/i ricorrente/i, per una media complessiva di ${euro(expectedRecurring)}.</p>`:""}</div>
-    <div class="forecast-note">La proiezione è una stima aritmetica basata sui dati presenti su questo dispositivo, non una previsione generata da un modello linguistico. Le entrate ricorrenti sono riconosciute dopo almeno due registrazioni simili; le prossime date sono previste, non contabilizzate come denaro già ricevuto.</div>`;
+    <div class="ai-note"><b>Il tuo coach finanziario locale</b><p>${top?`La categoria con più spese in questo periodo è ${esc(top.name)} (${euro(top.amount)}).`:"Non ci sono ancora spese sufficienti da analizzare."}</p>${unusual.map(x=>`<p class="ai-alert">Spesa in aumento: ${esc(x.name)} è sopra la media dei periodi precedenti di ${euro(x.now-x.avg)}.</p>`).join("")}${recurring.length?`<p>Entrate ricorrenti riconosciute: ${recurring.length}, per una media mensile di ${euro(expectedRecurring)}.</p>`:""}${recurringOut.length?`<p>Ho individuato ${recurringOut.length} possibili spese ricorrenti (${euro(monthlyRecurringCost)} al mese per quelle mensili).</p>`:""}${pace?`<p>Al ritmo attuale potresti chiudere questo periodo con circa ${euro(pace.projected)} di spese, dopo ${pace.elapsed} giorni su ${pace.totalDays}.</p>`:""}</div>
+    ${recurringOut.length?`<div class="ai-recurring-list"><b>Possibili spese ricorrenti</b>${recurringOut.map(x=>`<div><span>${esc(x.label)} <small>· ${esc(x.category)} · ${x.frequency.toLowerCase()}</small></span><strong>${euro(x.average)}</strong></div>`).join("")}</div>`:""}
+    <div class="forecast-note">Analisi deterministica eseguita sul dispositivo: riconoscimento di ricorrenze, confronti storici e proiezioni statistiche. Le ricorrenze sono ipotesi da verificare, non addebiti futuri confermati. Le previsioni migliorano con più mesi di dati completi.</div>`;
 }
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -329,6 +412,19 @@ $("editExpenseForm").addEventListener("submit",e=>{
   if(expense){expense.description=$("editExpenseDescription").value.trim();persist();$("editExpenseDialog").close();render()}
 });
 $("historyYear").addEventListener("change",()=>{renderHistory();renderSavings()});
+$("spendingTrend").addEventListener("click",e=>{
+  const bar=e.target.closest("[data-trend-month]");
+  if(!bar||!bar.getAttribute("tabindex")||bar.getAttribute("tabindex")==="-1")return;
+  selectedHistoryMonth=bar.dataset.trendMonth;
+  renderHistory();
+});
+$("spendingTrend").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-trend-month]")){
+    e.preventDefault();
+    selectedHistoryMonth=e.target.dataset.trendMonth;
+    renderHistory();
+  }
+});
 $("historyMonths").addEventListener("click",e=>{
   const button=e.target.closest("[data-open-period]");
   if(!button)return;

@@ -1,8 +1,9 @@
-MYBUDGET AI – VERSIONE LOCALE
-- Tutte le elaborazioni sono eseguite nel browser sul dispositivo. Nessun dato viene inviato a servizi AI o server esterni.
-- Il motore locale individua categorie di spesa prevalenti, segnala scostamenti rispetto agli ultimi periodi disponibili e calcola stime aritmetiche.
-- Registra le entrate con importo, data e descrizione. Dopo almeno due registrazioni con descrizione uguale e importi simili, distanziate di circa 25–35 giorni, il motore segnala la ricorrenza mensile.
-- Le entrate ricorrenti previste non vengono aggiunte come denaro effettivamente ricevuto: sono solo stime. Registra ogni entrata quando arriva.
-- La chiave localStorage resta my-budget-v1; i dati precedenti sono compatibili. Il backup JSON precedente viene importato e le nuove proprietà mancanti sono inizializzate vuote.
-- CSV comprende entrate, spese e accantonamenti.
-- Per pubblicare, sostituire index.html, app.js, style.css e sw.js nel repository GitHub Pages.
+MYBUDGET AI PLUS
+Novità:
+- Grafico annuale interattivo con linea della media dei soli mesi che hanno spese registrate.
+- Barre verdi sotto la media e ambra sopra la media; selezionando una barra mostra importo, numero movimenti e differenza dalla media.
+- Coach locale: segnala categoria più costosa, possibili aumenti anomali, ricorrenze in entrata/uscita e ritmo di spesa con proiezione a fine periodo.
+- Il rilevamento delle spese ricorrenti richiede almeno due movimenti con descrizione/categoria uguali, importi simili e intervalli mensili o bimestrali plausibili.
+- Nessun dato viene inviato a servizi esterni; si tratta di analisi statistiche locali, non di un modello linguistico generativo.
+- Chiave localStorage invariata: my-budget-v1. Backup precedente compatibile.
+Per aggiornare GitHub Pages sostituire index.html, app.js, style.css e sw.js. Mantenere icon e manifest.
