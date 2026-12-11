@@ -16,3 +16,17 @@ NOTE:
 - Le spese sono locali al browser/dispositivo, non vengono sincronizzate con altri telefoni.
 - Esporta regolarmente il backup. Per importare un backup, tocca a lungo il pulsante in alto a destra e seleziona il file JSON.
 - Se cancelli i dati di Safari o rimuovi i dati del sito, potresti perdere le spese.
+
+
+AGGIORNAMENTO ANALISI SPESE
+- Il grafico principale mostra la somma delle spese per categoria nel mese selezionato.
+- Tocca una fetta o una voce della legenda per entrare nella categoria.
+- Le sottocategorie sono create automaticamente raggruppando descrizioni uguali (senza distinzione tra maiuscole/minuscole e spazi ripetuti).
+- Tocca una sottocategoria per vedere le singole transazioni.
+- Il pulsante "Torna alle categorie" risale di un livello.
+- Le spese senza descrizione sono raccolte in "Senza descrizione".
+- I dati esistenti e il formato del backup non vengono modificati.
+Per aggiornare una pubblicazione GitHub Pages, sostituisci i file index.html, app.js, style.css e sw.js con quelli di questa cartella. Dopo la pubblicazione, chiudi e riapri My Budget; il service worker usa una nuova versione della cache.
+
+PERIODO FINANZIARIO
+Il selettore del mese identifica ora il ciclo dal giorno 10 del mese selezionato al giorno 9 del mese successivo. Le spese dall'1 al 9 vengono attribuite al ciclo iniziato il 10 del mese precedente.
