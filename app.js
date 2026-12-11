@@ -2,11 +2,13 @@ const $=id=>document.getElementById(id), KEY="my-budget-v1";
 const today=new Date(), monthKey=d=>d.slice(0,7), periodKey=d=>{const [y,m,day]=d.split("-").map(Number);const date=new Date(Date.UTC(y,m-1,1));if(day<=9)date.setUTCMonth(date.getUTCMonth()-1);return date.toISOString().slice(0,7)}, euro=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n);
 let chartCategoryId=null, chartDescriptionKey=null, selectedHistoryMonth=null;
 let data={categories:[{id:"c1",name:"Benzina",limit:300},{id:"c2",name:"Spesa",limit:350},{id:"c3",name:"Uscite",limit:150},{id:"c4",name:"Bollette",limit:200},{id:"c5",name:"Altro",limit:100}],expenses:[],savings:[],incomes:[]},editing=null,editingExpenseId=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[],incomes:Array.isArray(saved.incomes)?saved.incomes:[],openingBalance:Number(saved.openingBalance)||0}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[],incomes:Array.isArray(saved.incomes)?saved.incomes:[],openingBalance:Number(saved.openingBalance)||0,includeSavingsInBalance:Boolean(saved.includeSavingsInBalance)}}catch{}
 $("month").value=periodKey(today.toISOString().slice(0,10));$("date").value=today.toISOString().slice(0,10);
 if(!Array.isArray(data.savings))data.savings=[];
 if(!Array.isArray(data.incomes))data.incomes=[];
 if(!Number.isFinite(Number(data.openingBalance)))data.openingBalance=0;
+if(typeof data.includeSavingsInBalance!=="boolean")data.includeSavingsInBalance=false;
+$("includeSavingsInBalance").checked=data.includeSavingsInBalance;
 $("openingBalanceInput").value=Number(data.openingBalance).toFixed(2);
 $("incomeDate").value=today.toISOString().slice(0,10);
 const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
@@ -28,15 +30,19 @@ function firstRecordedPeriod(){
   const keys=[...data.incomes.map(x=>periodKey(x.date)),...data.expenses.map(x=>periodKey(x.date))].sort();
   return keys[0]||current();
 }
+function savingsTotalThrough(key){
+  return (data.savings||[]).filter(s=>s.period<=key).reduce((sum,s)=>sum+Number(s.amount||0),0);
+}
 function accountBalanceAtEnd(key){
   const first=firstRecordedPeriod();
-  if(key<first)return Number(data.openingBalance||0);
+  if(key<first)return Number(data.openingBalance||0)+(data.includeSavingsInBalance?savingsTotalThrough(key):0);
   let balance=Number(data.openingBalance||0);
   const keys=new Set([...data.incomes.map(x=>periodKey(x.date)),...data.expenses.map(x=>periodKey(x.date))]);
   for(const period of [...keys].filter(k=>k>=first&&k<=key).sort()){
     const flow=periodFlow(period);
     balance+=flow.net;
   }
+  if(data.includeSavingsInBalance)balance+=savingsTotalThrough(key);
   return balance;
 }
 function accountBalanceAtStart(key){
@@ -44,13 +50,14 @@ function accountBalanceAtStart(key){
 }
 function renderAccountBalance(){
   const key=current(),flow=periodFlow(key);
-  const start=accountBalanceAtStart(key),end=start+flow.net;
+  const start=accountBalanceAtStart(key),periodSaving=data.includeSavingsInBalance?Number(savingsForPeriod(key)?.amount||0):0,end=start+flow.net+periodSaving;
   $("accountBalance").textContent=euro(end);
   $("accountBalance").style.color=end<0?"var(--red)":"var(--green)";
   $("accountOpening").textContent=euro(start);
-  $("accountMovement").textContent=(flow.net>0?"+ ":"")+euro(flow.net);
-  $("accountMovement").style.color=flow.net<0?"var(--red)":"var(--green)";
-  $("accountBalanceNote").textContent=`Saldo cumulato fino a ${periodLabel(key)} · aggiornato con entrate e spese registrate`;
+  const periodChange=flow.net+periodSaving;
+  $("accountMovement").textContent=(periodChange>0?"+ ":"")+euro(periodChange);
+  $("accountMovement").style.color=periodChange<0?"var(--red)":"var(--green)";
+  $("accountBalanceNote").textContent=`Saldo cumulato fino a ${periodLabel(key)} · ${data.includeSavingsInBalance?"incl. accantonamenti":"solo entrate e spese"}`;
 }
 
 function render(){const expenses=monthExpenses(),total=expenses.reduce((s,e)=>s+e.amount,0),budget=data.categories.reduce((s,c)=>s+c.limit,0),income=data.incomes.filter(x=>periodKey(x.date)===current()).reduce((s,x)=>s+Number(x.amount),0),budgetScenario=income-budget,currentSavings=income-total;
@@ -471,6 +478,11 @@ $("editExpenseForm").addEventListener("submit",e=>{
   if(expense){expense.description=$("editExpenseDescription").value.trim();persist();$("editExpenseDialog").close();render()}
 });
 $("historyYear").addEventListener("change",()=>{renderHistory();renderSavings()});
+$("includeSavingsInBalance").addEventListener("change",e=>{
+  data.includeSavingsInBalance=e.target.checked;
+  persist();
+  render();
+});
 $("saveOpeningBalance").addEventListener("click",()=>{
   const value=Number($("openingBalanceInput").value);
   if(!Number.isFinite(value))return;
@@ -513,6 +525,6 @@ $("savingsForm").addEventListener("submit",e=>{
 $("clearMonth").onclick=()=>{const ids=new Set(monthExpenses().map(e=>e.id));if(ids.size&&confirm("Eliminare tutte le spese del mese selezionato?")){data.expenses=data.expenses.filter(e=>!ids.has(e.id));persist();render()}};
 $("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="my-budget-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("importBtn").onclick=()=>$("importFile").click();
-$("importFile").onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const d=JSON.parse(await file.text());if(!Array.isArray(d.categories)||!Array.isArray(d.expenses))throw Error();data={...d,savings:Array.isArray(d.savings)?d.savings:[],incomes:Array.isArray(d.incomes)?d.incomes:[]};persist();render();alert("Backup importato correttamente.")}catch{alert("File di backup non valido.")}finally{e.target.value=""}};
+$("importFile").onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const d=JSON.parse(await file.text());if(!Array.isArray(d.categories)||!Array.isArray(d.expenses))throw Error();data={...d,savings:Array.isArray(d.savings)?d.savings:[],incomes:Array.isArray(d.incomes)?d.incomes:[],includeSavingsInBalance:Boolean(d.includeSavingsInBalance)};persist();$("includeSavingsInBalance").checked=data.includeSavingsInBalance;render();alert("Backup importato correttamente.")}catch{alert("File di backup non valido.")}finally{e.target.value=""}};
 $("exportBtn").addEventListener("contextmenu",e=>{e.preventDefault();if(confirm("Vuoi importare un backup?"))$("importFile").click()});
 render();

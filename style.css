@@ -168,3 +168,5 @@
 .account-history-row .history-saving{min-width:115px;text-align:right}
 .account-history-row .history-saving b{font-size:13px}
 .positive{color:var(--green)}.negative{color:var(--red)}
+
+.balance-savings-toggle{display:flex;align-items:center;gap:9px;margin-top:12px;padding:10px 11px;border:1px solid #31574f;border-radius:10px;background:rgba(8,24,34,.28);color:#c4d5d3;font-size:11px;line-height:1.35;cursor:pointer}.balance-savings-toggle input{width:17px;height:17px;flex:0 0 17px;accent-color:var(--green);margin:0}.balance-savings-toggle span{display:block}
