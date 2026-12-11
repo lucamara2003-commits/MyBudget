@@ -13,6 +13,11 @@
     <div class="summary-savings-card"><small>Ti rimarrebbero usando tutto il budget</small><strong id="budgetScenario">€0,00</strong><span>Entrate − budget totale</span></div>
     <div class="summary-savings-card actual"><small>Ti rimangono con le spese attuali</small><strong id="currentSavings">€0,00</strong><span>Entrate − spese registrate</span></div>
   </div>
+  <div class="account-balance-card">
+    <div><small>Saldo progressivo sul conto</small><strong id="accountBalance">€0,00</strong><span id="accountBalanceNote">Saldo cumulato fino al periodo selezionato</span></div>
+    <div class="account-balance-detail"><span>Saldo a inizio periodo</span><b id="accountOpening">€0,00</b></div>
+    <div class="account-balance-detail"><span>Variazione del periodo</span><b id="accountMovement">€0,00</b></div>
+  </div>
   <div class="track"><i id="overallBar"></i></div>
   <small id="overallPct">0% del budget utilizzato</small>
 </section>
@@ -48,6 +53,11 @@
 \n<section class="history-panel">
   <div class="sectionhead"><div><h2>Cronologia e andamento</h2><p class="analysis-subtitle">Storico mensile delle spese e andamento nel tempo.</p></div><button id="csvBtn" class="textbtn">⇩ CSV</button></div>
   <div class="history-toolbar"><label>Anno<select id="historyYear"></select></label></div>
+  <div class="opening-balance-setting">
+    <label for="openingBalanceInput">Saldo iniziale prima del primo mese registrato (€)</label>
+    <div><input id="openingBalanceInput" type="number" step="0.01" value="0"><button id="saveOpeningBalance" class="secondary">Aggiorna saldo iniziale</button></div>
+    <small>Lascia 0 € se vuoi iniziare il conteggio dal primo movimento registrato. Se avevi già denaro sul conto prima dello storico, inseriscilo qui.</small>
+  </div>
   <div id="yearSummary" class="year-summary"></div>
   <div id="spendingTrend" class="trend-chart"></div>
   <div id="spendingTrendDetails" class="trend-details" aria-live="polite"></div>

@@ -2,19 +2,62 @@ const $=id=>document.getElementById(id), KEY="my-budget-v1";
 const today=new Date(), monthKey=d=>d.slice(0,7), periodKey=d=>{const [y,m,day]=d.split("-").map(Number);const date=new Date(Date.UTC(y,m-1,1));if(day<=9)date.setUTCMonth(date.getUTCMonth()-1);return date.toISOString().slice(0,7)}, euro=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n);
 let chartCategoryId=null, chartDescriptionKey=null, selectedHistoryMonth=null;
 let data={categories:[{id:"c1",name:"Benzina",limit:300},{id:"c2",name:"Spesa",limit:350},{id:"c3",name:"Uscite",limit:150},{id:"c4",name:"Bollette",limit:200},{id:"c5",name:"Altro",limit:100}],expenses:[],savings:[],incomes:[]},editing=null,editingExpenseId=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[],incomes:Array.isArray(saved.incomes)?saved.incomes:[]}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[],incomes:Array.isArray(saved.incomes)?saved.incomes:[],openingBalance:Number(saved.openingBalance)||0}}catch{}
 $("month").value=periodKey(today.toISOString().slice(0,10));$("date").value=today.toISOString().slice(0,10);
 if(!Array.isArray(data.savings))data.savings=[];
 if(!Array.isArray(data.incomes))data.incomes=[];
+if(!Number.isFinite(Number(data.openingBalance)))data.openingBalance=0;
+$("openingBalanceInput").value=Number(data.openingBalance).toFixed(2);
 $("incomeDate").value=today.toISOString().slice(0,10);
 const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
 const current=()=>$("month").value;
 const monthExpenses=()=>data.expenses.filter(e=>periodKey(e.date)===current());
 const spent=id=>monthExpenses().filter(e=>e.categoryId===id).reduce((s,e)=>s+e.amount,0);
+
+function addPeriod(key,delta){
+  const [year,month]=key.split("-").map(Number);
+  const date=new Date(Date.UTC(year,month-1+delta,1));
+  return date.toISOString().slice(0,7);
+}
+function periodFlow(key){
+  const income=data.incomes.filter(x=>periodKey(x.date)===key).reduce((s,x)=>s+Number(x.amount||0),0);
+  const expenses=data.expenses.filter(x=>periodKey(x.date)===key).reduce((s,x)=>s+Number(x.amount||0),0);
+  return {income,expenses,net:income-expenses};
+}
+function firstRecordedPeriod(){
+  const keys=[...data.incomes.map(x=>periodKey(x.date)),...data.expenses.map(x=>periodKey(x.date))].sort();
+  return keys[0]||current();
+}
+function accountBalanceAtEnd(key){
+  const first=firstRecordedPeriod();
+  if(key<first)return Number(data.openingBalance||0);
+  let balance=Number(data.openingBalance||0);
+  const keys=new Set([...data.incomes.map(x=>periodKey(x.date)),...data.expenses.map(x=>periodKey(x.date))]);
+  for(const period of [...keys].filter(k=>k>=first&&k<=key).sort()){
+    const flow=periodFlow(period);
+    balance+=flow.net;
+  }
+  return balance;
+}
+function accountBalanceAtStart(key){
+  return accountBalanceAtEnd(addPeriod(key,-1));
+}
+function renderAccountBalance(){
+  const key=current(),flow=periodFlow(key);
+  const start=accountBalanceAtStart(key),end=start+flow.net;
+  $("accountBalance").textContent=euro(end);
+  $("accountBalance").style.color=end<0?"var(--red)":"var(--green)";
+  $("accountOpening").textContent=euro(start);
+  $("accountMovement").textContent=(flow.net>0?"+ ":"")+euro(flow.net);
+  $("accountMovement").style.color=flow.net<0?"var(--red)":"var(--green)";
+  $("accountBalanceNote").textContent=`Saldo cumulato fino a ${periodLabel(key)} · aggiornato con entrate e spese registrate`;
+}
+
 function render(){const expenses=monthExpenses(),total=expenses.reduce((s,e)=>s+e.amount,0),budget=data.categories.reduce((s,c)=>s+c.limit,0),income=data.incomes.filter(x=>periodKey(x.date)===current()).reduce((s,x)=>s+Number(x.amount),0),budgetScenario=income-budget,currentSavings=income-total;
 $("spent").textContent=euro(total);$("incomeTotal").textContent=euro(income);$("budget").textContent=euro(budget);
 $("budgetScenario").textContent=euro(budgetScenario);$("budgetScenario").style.color=budgetScenario<0?"var(--red)":"var(--green)";
 $("currentSavings").textContent=euro(currentSavings);$("currentSavings").style.color=currentSavings<0?"var(--red)":"var(--green)";
+renderAccountBalance();
 const pct=budget?total/budget*100:0;$("overallBar").style.width=Math.min(100,Math.max(0,pct))+"%";$("overallBar").style.background=pct>100?"var(--red)":pct>=80?"var(--yellow)":"var(--green)";$("overallPct").textContent=pct.toFixed(0)+"% del budget utilizzato";
 $("categories").innerHTML=data.categories.map(c=>{const s=spent(c.id),p=c.limit?s/c.limit*100:(s?101:0),state=p>100?"over":p>=80?"warn":"";return `<article class="category"><div class="cathead"><div><div class="catname">${esc(c.name)}</div><div class="catnumbers">${euro(s)} spesi su ${euro(c.limit)}</div></div><span class="pill ${state}">${c.limit?p.toFixed(0):s?"—":"0"}%</span></div><div class="catbar"><i class="${state}" style="width:${Math.min(100,p)}%"></i></div><div class="catfoot"><span>${s>c.limit?"Hai superato di "+euro(s-c.limit):"Disponibili "+euro(c.limit-s)}</span><div class="actions"><button data-edit="${c.id}">Modifica</button><button data-delcat="${c.id}">Elimina</button></div></div></article>`}).join("");
 $("expenseCategory").innerHTML=data.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
@@ -171,10 +214,11 @@ function renderSpendingTrend(year,keys,totals){
 
 function renderHistory(){
   const yearSelect=$("historyYear");
-  const years=new Set([String(today.getFullYear())]);
-  data.expenses.forEach(e=>years.add(periodKey(e.date).slice(0,4)));
-  (data.savings||[]).forEach(s=>years.add(s.period.slice(0,4)));
-  const sorted=[...years].sort((a,b)=>b.localeCompare(a));
+  const firstYear=Number(firstRecordedPeriod().slice(0,4));
+  const lastYear=today.getFullYear()+10;
+  const years=[];
+  for(let y=firstYear;y<=lastYear;y++)years.push(String(y));
+  const sorted=years.sort((a,b)=>b.localeCompare(a));
   const previous=yearSelect.value;
   yearSelect.innerHTML=sorted.map(y=>`<option value="${y}">${y}</option>`).join("");
   yearSelect.value=sorted.includes(previous)?previous:String(today.getFullYear());
@@ -182,6 +226,8 @@ function renderHistory(){
   const keys=allPeriodsForYear(year);
   const totals=keys.map(k=>periodSpent(k));
   const yearTotal=totals.reduce((a,b)=>a+b,0);
+  const yearIncome=keys.reduce((sum,k)=>sum+periodFlow(k).income,0);
+  const yearClosingBalance=accountBalanceAtEnd(`${year}-12`);
   const recordedSavings=keys.map(k=>savingsForPeriod(k)).filter(Boolean);
   const savedTotal=recordedSavings.reduce((sum,s)=>sum+Number(s.amount||0),0);
   const average=recordedSavings.length?savedTotal/recordedSavings.length:0;
@@ -192,14 +238,16 @@ function renderHistory(){
     : 0;
   const projection=year<currentYear?savedTotal:(recordedSavings.length?savedTotal+average*missingPeriods:0);
   $("yearSummary").innerHTML=`
+    <div class="summary-tile"><small>Entrate nell'anno</small><b>${euro(yearIncome)}</b></div>
     <div class="summary-tile"><small>Spese nell'anno</small><b>${euro(yearTotal)}</b></div>
-    <div class="summary-tile"><small>Risparmi registrati</small><b>${euro(savedTotal)}</b></div>
-    <div class="summary-tile"><small>Proiezione risparmi annui</small><b>${recordedSavings.length?euro(projection):"—"}</b><small>${recordedSavings.length?(year<currentYear?"Consuntivo dell'anno":`Consuntivo + stima di ${missingPeriods} mesi mancanti`):"Registra almeno un mese"}</small></div>`;
+    <div class="summary-tile"><small>Saldo conto al 31 dicembre</small><b>${euro(yearClosingBalance)}</b></div>
+    <div class="summary-tile"><small>Risparmi manuali registrati</small><b>${euro(savedTotal)}</b></div>`;
   renderSpendingTrend(year,keys,totals);
   $("historyMonths").innerHTML=keys.slice().reverse().map(k=>{
     const expenseTotal=periodSpent(k), saving=savingsForPeriod(k);
     const count=expensesForPeriod(k).length;
-    return `<button class="history-row history-row-button" data-open-period="${k}"><span class="history-left"><b>${periodLabel(k)}</b><small>${count} ${count===1?"spesa":"spese"} · ${euro(expenseTotal)} spesi</small></span><span class="history-saving"><small>Accantonato</small><b>${saving?euro(saving.amount):"—"}</b></span></button>`;
+    const flow=periodFlow(k),closing=accountBalanceAtEnd(k);
+    return `<button class="history-row history-row-button account-history-row" data-open-period="${k}"><span class="history-left"><b>${periodLabel(k)}</b><small>+ ${euro(flow.income)} entrate · − ${euro(expenseTotal)} spese</small><small>Variazione: <em class="${flow.net<0?"negative":"positive"}">${flow.net>0?"+ ":""}${euro(flow.net)}</em></small></span><span class="history-saving"><small>Saldo conto a fine mese</small><b class="${closing<0?"negative":"positive"}">${euro(closing)}</b></span></button>`;
   }).join("");
 }
 function renderSavings(){
@@ -238,6 +286,11 @@ function exportCSV(){
   (data.savings||[]).slice().sort((a,b)=>a.period.localeCompare(b.period)).forEach(s=>{
     rows.push(["Accantonamento",`${s.period}-10`,"Risparmio","Risparmio mensile",Number(s.amount).toFixed(2)]);
   });
+  const first=firstRecordedPeriod(),last=periodKey(today.toISOString().slice(0,10));
+  for(let key=first;key<=last;key=addPeriod(key,1)){
+    const flow=periodFlow(key);
+    rows.push(["Riepilogo conto",key,"Saldo progressivo",`Entrate ${flow.income.toFixed(2)}; spese ${flow.expenses.toFixed(2)}; saldo finale ${accountBalanceAtEnd(key).toFixed(2)}`,flow.net.toFixed(2)]);
+  }
   const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(";")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -418,6 +471,14 @@ $("editExpenseForm").addEventListener("submit",e=>{
   if(expense){expense.description=$("editExpenseDescription").value.trim();persist();$("editExpenseDialog").close();render()}
 });
 $("historyYear").addEventListener("change",()=>{renderHistory();renderSavings()});
+$("saveOpeningBalance").addEventListener("click",()=>{
+  const value=Number($("openingBalanceInput").value);
+  if(!Number.isFinite(value))return;
+  data.openingBalance=value;
+  persist();
+  render();
+  alert("Saldo iniziale aggiornato. Tutti i saldi mensili e annuali sono stati ricalcolati.");
+});
 $("spendingTrend").addEventListener("click",e=>{
   const bar=e.target.closest("[data-trend-month]");
   if(!bar||!bar.getAttribute("tabindex")||bar.getAttribute("tabindex")==="-1")return;
