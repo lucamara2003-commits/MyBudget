@@ -13,7 +13,23 @@
 <section class="entry"><h2>＋ Registra una spesa</h2><form id="expenseForm"><label>Categoria<select id="expenseCategory" required></select></label><div class="formrow"><label>Importo (€)<input id="amount" type="number" min="0.01" step="0.01" placeholder="Es. 55,00" required></label><label>Data<input id="date" type="date" required></label></div><label>Descrizione (facoltativa)<input id="description" maxlength="70" placeholder="Es. Pieno di benzina"></label><button class="primary" type="submit">Aggiungi spesa</button></form></section>
 <section><div class="sectionhead"><h2>Movimenti</h2><button class="textbtn" id="clearMonth">Svuota mese</button></div><div id="movements" class="movements"></div></section>
 
-<section class="history-panel">
+
+<section class="income-panel">
+  <div class="sectionhead"><div><h2>Entrate</h2><p class="analysis-subtitle">Stipendio e altre entrate: le ricorrenze vengono riconosciute sul dispositivo.</p></div></div>
+  <form id="incomeForm" class="income-form">
+    <label>Importo (€)<input id="incomeAmount" type="number" min="0.01" step="0.01" placeholder="Es. 2.100,00" required></label>
+    <label>Data<input id="incomeDate" type="date" required></label>
+    <label>Descrizione<input id="incomeDescription" maxlength="70" placeholder="Es. Stipendio" required></label>
+    <button class="primary" type="submit">＋ Registra entrata</button>
+  </form>
+  <div id="incomeList" class="income-list"></div>
+  <div id="recurringIncome" class="recurring-income"></div>
+</section>
+<section class="ai-panel">
+  <div class="sectionhead"><div><h2>MyBudget AI</h2><p class="analysis-subtitle">Analisi e previsioni elaborate localmente sul dispositivo.</p></div><span class="local-chip">OFFLINE AI</span></div>
+  <div id="aiInsights"></div>
+</section>
+\n<section class="history-panel">
   <div class="sectionhead"><div><h2>Cronologia e andamento</h2><p class="analysis-subtitle">Storico mensile delle spese e andamento nel tempo.</p></div><button id="csvBtn" class="textbtn">⇩ CSV</button></div>
   <div class="history-toolbar"><label>Anno<select id="historyYear"></select></label></div>
   <div id="yearSummary" class="year-summary"></div>
