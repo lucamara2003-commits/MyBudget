@@ -1,9 +1,10 @@
 const $=id=>document.getElementById(id), KEY="my-budget-v1";
 const today=new Date(), monthKey=d=>d.slice(0,7), periodKey=d=>{const [y,m,day]=d.split("-").map(Number);const date=new Date(Date.UTC(y,m-1,1));if(day<=9)date.setUTCMonth(date.getUTCMonth()-1);return date.toISOString().slice(0,7)}, euro=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n);
 let chartCategoryId=null, chartDescriptionKey=null;
-let data={categories:[{id:"c1",name:"Benzina",limit:300},{id:"c2",name:"Spesa",limit:350},{id:"c3",name:"Uscite",limit:150},{id:"c4",name:"Bollette",limit:200},{id:"c5",name:"Altro",limit:100}],expenses:[]},editing=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data=saved}catch{}
+let data={categories:[{id:"c1",name:"Benzina",limit:300},{id:"c2",name:"Spesa",limit:350},{id:"c3",name:"Uscite",limit:150},{id:"c4",name:"Bollette",limit:200},{id:"c5",name:"Altro",limit:100}],expenses:[],savings:[]},editing=null,editingExpenseId=null;
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.categories&&saved?.expenses)data={...saved,savings:Array.isArray(saved.savings)?saved.savings:[]}}catch{}
 $("month").value=periodKey(today.toISOString().slice(0,10));$("date").value=today.toISOString().slice(0,10);
+if(!Array.isArray(data.savings))data.savings=[];
 const persist=()=>localStorage.setItem(KEY,JSON.stringify(data));
 const current=()=>$("month").value;
 const monthExpenses=()=>data.expenses.filter(e=>periodKey(e.date)===current());
@@ -13,8 +14,10 @@ $("spent").textContent=euro(total);$("budget").textContent=euro(budget);$("remai
 const pct=budget?total/budget*100:0;$("overallBar").style.width=Math.min(100,Math.max(0,pct))+"%";$("overallBar").style.background=pct>100?"var(--red)":pct>=80?"var(--yellow)":"var(--green)";$("overallPct").textContent=pct.toFixed(0)+"% del budget utilizzato";
 $("categories").innerHTML=data.categories.map(c=>{const s=spent(c.id),p=c.limit?s/c.limit*100:(s?101:0),state=p>100?"over":p>=80?"warn":"";return `<article class="category"><div class="cathead"><div><div class="catname">${esc(c.name)}</div><div class="catnumbers">${euro(s)} spesi su ${euro(c.limit)}</div></div><span class="pill ${state}">${c.limit?p.toFixed(0):s?"—":"0"}%</span></div><div class="catbar"><i class="${state}" style="width:${Math.min(100,p)}%"></i></div><div class="catfoot"><span>${s>c.limit?"Hai superato di "+euro(s-c.limit):"Disponibili "+euro(c.limit-s)}</span><div class="actions"><button data-edit="${c.id}">Modifica</button><button data-delcat="${c.id}">Elimina</button></div></div></article>`}).join("");
 $("expenseCategory").innerHTML=data.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
-$("movements").innerHTML=expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>{const c=data.categories.find(x=>x.id===e.categoryId);return `<div class="movement"><div class="moveinfo"><b>${esc(c?.name||"Categoria eliminata")}</b><small>${esc(e.description||"Spesa")} · ${new Date(e.date+"T12:00:00").toLocaleDateString("it-IT")}</small></div><div class="moveamount">${euro(e.amount)}</div><button class="delete" data-del="${e.id}" aria-label="Elimina">✕</button></div>`}).join(""):'<div class="empty">Nessuna spesa registrata in questo mese.</div>';
+$("movements").innerHTML=expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>{const c=data.categories.find(x=>x.id===e.categoryId);return `<div class="movement"><div class="moveinfo"><b>${esc(c?.name||"Categoria eliminata")}</b><small>${esc(e.description||"Spesa")} · ${new Date(e.date+"T12:00:00").toLocaleDateString("it-IT")}</small></div><div class="moveamount">${euro(e.amount)}</div><button class="edit-movement" data-edit-expense="${e.id}" aria-label="Modifica descrizione">Modifica</button><button class="delete" data-del="${e.id}" aria-label="Elimina">✕</button></div>`}).join(""):'<div class="empty">Nessuna spesa registrata in questo mese.</div>';
 renderAnalysis(expenses);
+renderHistory();
+renderSavings();
 }
 
 function normalizeDescription(value){
@@ -103,6 +106,99 @@ $("analysisBack").addEventListener("click",()=>{
   render();
 });
 
+
+function periodLabel(key){
+  const [y,m]=key.split("-").map(Number);
+  return new Date(y,m-1,1).toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+}
+function allPeriodsForYear(year){
+  return Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,"0")}`);
+}
+function expensesForPeriod(key){
+  return data.expenses.filter(e=>periodKey(e.date)===key);
+}
+function periodSpent(key){
+  return expensesForPeriod(key).reduce((sum,e)=>sum+Number(e.amount||0),0);
+}
+function savingsForPeriod(key){
+  return data.savings.find(s=>s.period===key);
+}
+function renderHistory(){
+  const yearSelect=$("historyYear");
+  const years=new Set([String(today.getFullYear())]);
+  data.expenses.forEach(e=>years.add(periodKey(e.date).slice(0,4)));
+  (data.savings||[]).forEach(s=>years.add(s.period.slice(0,4)));
+  const sorted=[...years].sort((a,b)=>b.localeCompare(a));
+  const previous=yearSelect.value;
+  yearSelect.innerHTML=sorted.map(y=>`<option value="${y}">${y}</option>`).join("");
+  yearSelect.value=sorted.includes(previous)?previous:String(today.getFullYear());
+  const year=yearSelect.value;
+  const keys=allPeriodsForYear(year);
+  const totals=keys.map(k=>periodSpent(k));
+  const yearTotal=totals.reduce((a,b)=>a+b,0);
+  const recordedSavings=keys.map(k=>savingsForPeriod(k)).filter(Boolean);
+  const savedTotal=recordedSavings.reduce((sum,s)=>sum+Number(s.amount||0),0);
+  const average=recordedSavings.length?savedTotal/recordedSavings.length:0;
+  const currentYear=today.getFullYear();
+  const currentPeriod=periodKey(today.toISOString().slice(0,10));
+  const missingPeriods=year===currentYear
+    ? keys.filter(k=>k>=currentPeriod&&!savingsForPeriod(k)).length
+    : 0;
+  const projection=year<currentYear?savedTotal:(recordedSavings.length?savedTotal+average*missingPeriods:0);
+  $("yearSummary").innerHTML=`
+    <div class="summary-tile"><small>Spese nell'anno</small><b>${euro(yearTotal)}</b></div>
+    <div class="summary-tile"><small>Risparmi registrati</small><b>${euro(savedTotal)}</b></div>
+    <div class="summary-tile"><small>Proiezione risparmi annui</small><b>${recordedSavings.length?euro(projection):"—"}</b><small>${recordedSavings.length?(year<currentYear?"Consuntivo dell'anno":`Consuntivo + stima di ${missingPeriods} mesi mancanti`):"Registra almeno un mese"}</small></div>`;
+  const max=Math.max(1,...totals);
+  $("spendingTrend").innerHTML=`<div class="trend-title">Andamento delle spese mensili</div><div class="trend-bars">${keys.map((k,i)=>`<div class="trend-col" title="${periodLabel(k)}: ${euro(totals[i])}"><div class="trend-value">${totals[i]?euro(totals[i]).replace(",00",""):""}</div><div class="trend-track"><i style="height:${totals[i]/max*100}%"></i></div><small>${k.slice(5,7)}</small></div>`).join("")}</div>`;
+  $("historyMonths").innerHTML=keys.slice().reverse().map(k=>{
+    const expenseTotal=periodSpent(k), saving=savingsForPeriod(k);
+    const count=expensesForPeriod(k).length;
+    return `<button class="history-row history-row-button" data-open-period="${k}"><span class="history-left"><b>${periodLabel(k)}</b><small>${count} ${count===1?"spesa":"spese"} · ${euro(expenseTotal)} spesi</small></span><span class="history-saving"><small>Accantonato</small><b>${saving?euro(saving.amount):"—"}</b></span></button>`;
+  }).join("");
+}
+function renderSavings(){
+  const key=current(),record=savingsForPeriod(key);
+  $("savingsAmount").value=record?record.amount:"";
+  const year=Number($("historyYear").value||key.slice(0,4));
+  const keys=allPeriodsForYear(String(year));
+  const records=keys.map(k=>({key:k,record:savingsForPeriod(k)}));
+  const saved=records.reduce((sum,x)=>sum+(x.record?Number(x.record.amount||0):0),0);
+  const registered=records.filter(x=>x.record).length;
+  const avg=registered?saved/registered:0;
+  const currentYear=today.getFullYear();
+  const currentPeriod=periodKey(today.toISOString().slice(0,10));
+  const missing=year===currentYear?records.filter(x=>x.key>=currentPeriod&&!x.record).length:0;
+  const projection=year<currentYear?saved:(registered?saved+avg*missing:0);
+  $("savingsOverview").innerHTML=`
+    <div class="savings-kpis">
+      <div><small>Totale accantonato ${year}</small><b>${euro(saved)}</b></div>
+      <div><small>Media dei mesi registrati</small><b>${registered?euro(avg):"—"}</b></div>
+      <div><small>${year<currentYear?"Totale consuntivo":"Proiezione a fine anno"}</small><b>${registered?euro(projection):"—"}</b></div>
+    </div>
+    <div class="savings-year-list">${records.map(x=>`<div class="savings-month"><span>${periodLabel(x.key)}</span><b>${x.record?euro(x.record.amount):"Non registrato"}</b></div>`).join("")}</div>
+    <p class="forecast-note">La proiezione di fine anno somma gli accantonamenti già registrati e stima i periodi ancora mancanti usando la media dei mesi registrati. I mesi senza registrazione non vengono considerati pari a zero nel calcolo della media. Per gli anni passati viene mostrato il totale effettivo.</p>`;
+}
+function csvCell(value){
+  const s=String(value??"");
+  return `"${s.replace(/"/g,'""')}"`;
+}
+function exportCSV(){
+  const rows=[["Tipo","Data/Periodo","Categoria","Descrizione","Importo EUR"]];
+  data.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    const cat=data.categories.find(c=>c.id===e.categoryId)?.name||"Categoria eliminata";
+    rows.push(["Spesa",e.date,cat,e.description||"",Number(e.amount).toFixed(2)]);
+  });
+  (data.savings||[]).slice().sort((a,b)=>a.period.localeCompare(b.period)).forEach(s=>{
+    rows.push(["Accantonamento",`${s.period}-10`,"Risparmio","Risparmio mensile",Number(s.amount).toFixed(2)]);
+  });
+  const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(";")).join("\r\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="mybudget-cronologia.csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("expenseForm").addEventListener("submit",e=>{e.preventDefault();const amount=Number($("amount").value),date=$("date").value;if(!(amount>0)||!date)return;data.expenses.push({id:Date.now(),categoryId:$("expenseCategory").value,amount,date,description:$("description").value.trim()});persist();$("amount").value="";$("description").value="";$("month").value=periodKey(date);render()});
 $("month").addEventListener("change",()=>{chartCategoryId=null;chartDescriptionKey=null;render()});
@@ -110,9 +206,48 @@ $("addCategory").onclick=()=>openCategory();
 function openCategory(c){editing=c?.id||null;$("dialogTitle").textContent=c?"Modifica categoria":"Nuova categoria";$("catName").value=c?.name||"";$("catLimit").value=c?.limit??"";$("categoryDialog").showModal()}
 $("categoryForm").addEventListener("submit",e=>{if(e.submitter?.value==="cancel")return;e.preventDefault();const name=$("catName").value.trim(),limit=Number($("catLimit").value);if(!name||!Number.isFinite(limit)||limit<0)return;if(data.categories.some(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==editing)){alert("Esiste già una categoria con questo nome.");return}if(editing){Object.assign(data.categories.find(c=>c.id===editing),{name,limit})}else data.categories.push({id:"c"+Date.now(),name,limit});persist();$("categoryDialog").close();render()});
 $("categories").addEventListener("click",e=>{const edit=e.target.dataset.edit,del=e.target.dataset.delcat;if(edit){const c=data.categories.find(c=>c.id===edit);openCategory(c)}if(del){const c=data.categories.find(c=>c.id===del);if(confirm(`Eliminare "${c.name}"? Le spese già registrate resteranno nello storico.`)){data.categories=data.categories.filter(c=>c.id!==del);persist();render()}}});
-$("movements").addEventListener("click",e=>{const id=Number(e.target.dataset.del);if(id&&confirm("Eliminare questa spesa?")){data.expenses=data.expenses.filter(x=>x.id!==id);persist();render()}});
+$("movements").addEventListener("click",e=>{
+  const editId=Number(e.target.dataset.editExpense);
+  if(editId){
+    const expense=data.expenses.find(x=>x.id===editId);
+    if(expense){
+      editingExpenseId=editId;
+      $("editExpenseDescription").value=expense.description||"";
+      $("editExpenseDialog").showModal();
+    }
+    return;
+  }
+  const id=Number(e.target.dataset.del);
+  if(id&&confirm("Eliminare questa spesa?")){data.expenses=data.expenses.filter(x=>x.id!==id);persist();render()}
+});
+$("editExpenseForm").addEventListener("submit",e=>{
+  if(e.submitter?.value==="cancel")return;
+  e.preventDefault();
+  const expense=data.expenses.find(x=>x.id===editingExpenseId);
+  if(expense){expense.description=$("editExpenseDescription").value.trim();persist();$("editExpenseDialog").close();render()}
+});
+$("historyYear").addEventListener("change",()=>{renderHistory();renderSavings()});
+$("historyMonths").addEventListener("click",e=>{
+  const button=e.target.closest("[data-open-period]");
+  if(!button)return;
+  $("month").value=button.dataset.openPeriod;
+  chartCategoryId=null;chartDescriptionKey=null;
+  render();
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+$("csvBtn").addEventListener("click",exportCSV);
+$("savingsForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const amount=Number($("savingsAmount").value),period=current();
+  if(!Number.isFinite(amount)||amount<0)return;
+  const existing=data.savings.find(s=>s.period===period);
+  if(existing)existing.amount=amount;
+  else data.savings.push({period,amount});
+  persist();renderSavings();renderHistory();
+});
 $("clearMonth").onclick=()=>{const ids=new Set(monthExpenses().map(e=>e.id));if(ids.size&&confirm("Eliminare tutte le spese del mese selezionato?")){data.expenses=data.expenses.filter(e=>!ids.has(e.id));persist();render()}};
-$("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="my-budget-backup.json";a.click();URL.revokeObjectURL(url)};
-$("importFile").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.categories)||!Array.isArray(d.expenses))throw Error();data=d;persist();render()}catch{alert("File di backup non valido.")}};
+$("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="my-budget-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{try{const file=e.target.files?.[0];if(!file)return;const d=JSON.parse(await file.text());if(!Array.isArray(d.categories)||!Array.isArray(d.expenses))throw Error();data={...d,savings:Array.isArray(d.savings)?d.savings:[]};persist();render();alert("Backup importato correttamente.")}catch{alert("File di backup non valido.")}finally{e.target.value=""}};
 $("exportBtn").addEventListener("contextmenu",e=>{e.preventDefault();if(confirm("Vuoi importare un backup?"))$("importFile").click()});
 render();
