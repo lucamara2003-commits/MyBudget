@@ -2,7 +2,20 @@
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="My Budget"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><title>My Budget</title><link rel="stylesheet" href="style.css"></head>
 <body><main class="app">
 <header><div><div class="eyebrow">CONTROLLO SPESE PERSONALI</div><h1>My Budget</h1></div><div class="header-actions"><button id="importBtn" class="textbtn header-import">Importa backup</button><button id="exportBtn" class="iconbtn" aria-label="Esporta backup">⇩</button></div></header>
-<section class="summary"><div class="monthrow"><label for="month">Periodo</label><input id="month" type="month"></div><div class="muted">Speso questo mese</div><div class="big" id="spent">€0,00</div><div class="summaryline"><span>Budget totale</span><b id="budget">€0,00</b></div><div class="summaryline"><span>Disponibilità</span><b id="remaining">€0,00</b></div><div class="track"><i id="overallBar"></i></div><small id="overallPct">0% del budget utilizzato</small></section>
+<section class="summary">
+  <div class="monthrow"><label for="month">Periodo</label><input id="month" type="month"></div>
+  <div class="summary-main-grid">
+    <div class="summary-primary"><div class="muted">Speso questo mese</div><div class="big" id="spent">€0,00</div></div>
+    <div class="summary-primary income-primary"><div class="muted">Entrate questo mese</div><div class="big" id="incomeTotal">€0,00</div></div>
+  </div>
+  <div class="summaryline"><span>Budget totale</span><b id="budget">€0,00</b></div>
+  <div class="summary-savings-grid">
+    <div class="summary-savings-card"><small>Ti rimarrebbero usando tutto il budget</small><strong id="budgetScenario">€0,00</strong><span>Entrate − budget totale</span></div>
+    <div class="summary-savings-card actual"><small>Ti rimangono con le spese attuali</small><strong id="currentSavings">€0,00</strong><span>Entrate − spese registrate</span></div>
+  </div>
+  <div class="track"><i id="overallBar"></i></div>
+  <small id="overallPct">0% del budget utilizzato</small>
+</section>
 <section class="income-panel">
   <div class="sectionhead"><div><h2>Entrate</h2><p class="analysis-subtitle">Stipendio e altre entrate: le ricorrenze vengono riconosciute sul dispositivo.</p></div></div>
   <div id="incomeSummary" class="income-summary"></div>

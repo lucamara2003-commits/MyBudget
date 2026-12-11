@@ -1,7 +1,9 @@
-MYBUDGET AI PLUS – FIX ENTRATE
-- Ripristinata la sezione Entrate subito sotto il riepilogo del periodo, prima dei contenitori.
-- Mostra il totale entrate del periodo, il numero di registrazioni e l'elenco delle entrate.
-- renderIncome() e renderAI() ora vengono richiamate ad ogni aggiornamento della schermata.
-- Chiave localStorage invariata: my-budget-v1.
-- Cache service worker aggiornata alla v6.
-Caricare su GitHub sostituendo index.html, app.js, style.css e sw.js. Mantenere icone e manifest.
+MYBUDGET AI PLUS – RIEPILOGO HOME RIPRISTINATO
+La scheda iniziale mostra:
+- Speso questo mese: somma delle spese del periodo selezionato.
+- Entrate questo mese: somma delle entrate registrate nello stesso periodo.
+- Budget totale: somma dei limiti dei contenitori.
+- Ti rimarrebbero usando tutto il budget: entrate meno budget totale.
+- Ti rimangono con le spese attuali: entrate meno spese effettivamente registrate.
+I due importi sono saldi teorici del periodo, non saldo bancario/patrimonio. La chiave localStorage my-budget-v1 non cambia.
+Caricare index.html, app.js, style.css e sw.js su GitHub Pages; lasciare invariati icone e manifest.

@@ -138,3 +138,16 @@
 .income-summary small{display:block;color:#a8c8c0;font-size:11px;margin-bottom:4px}
 .income-summary strong{display:block;color:#42D5A2;font-size:23px}
 .income-summary>span{font-size:11px;color:#a8c8c0;white-space:nowrap}
+
+/* Restore the original income + remaining-savings overview */
+.summary-main-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 22px}
+.summary-primary .muted{font-size:14px}
+.summary-primary .big{font-size:clamp(27px,7vw,39px);line-height:1.15;overflow-wrap:anywhere}
+.income-primary .big{color:var(--green)}
+.summary-savings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:17px 0 18px}
+.summary-savings-card{min-width:0;padding:13px;border:1px solid #30445c;border-radius:13px;background:#102033}
+.summary-savings-card.actual{background:#102d2b;border-color:#20594d}
+.summary-savings-card small{display:block;color:var(--muted);font-size:11px;line-height:1.35;min-height:31px}
+.summary-savings-card strong{display:block;font-size:clamp(19px,5vw,25px);margin:7px 0;overflow-wrap:anywhere}
+.summary-savings-card span{display:block;color:var(--muted);font-size:10px;line-height:1.3}
+@media(max-width:390px){.summary-main-grid{gap:9px}.summary-savings-grid{gap:7px}.summary-savings-card{padding:10px}}
