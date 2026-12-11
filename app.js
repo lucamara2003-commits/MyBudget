@@ -18,6 +18,8 @@ $("categories").innerHTML=data.categories.map(c=>{const s=spent(c.id),p=c.limit?
 $("expenseCategory").innerHTML=data.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
 $("movements").innerHTML=expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(e=>{const c=data.categories.find(x=>x.id===e.categoryId);return `<div class="movement"><div class="moveinfo"><b>${esc(c?.name||"Categoria eliminata")}</b><small>${esc(e.description||"Spesa")} · ${new Date(e.date+"T12:00:00").toLocaleDateString("it-IT")}</small></div><div class="moveamount">${euro(e.amount)}</div><button class="edit-movement" data-edit-expense="${e.id}" aria-label="Modifica descrizione">Modifica</button><button class="delete" data-del="${e.id}" aria-label="Elimina">✕</button></div>`}).join(""):'<div class="empty">Nessuna spesa registrata in questo mese.</div>';
 renderAnalysis(expenses);
+renderIncome();
+renderAI();
 renderHistory();
 renderSavings();
 }
@@ -280,6 +282,8 @@ function localFinancialPeriods(){
 function renderIncome(){
   const key=current();
   const items=data.incomes.filter(x=>periodKey(x.date)===key).sort((a,b)=>b.date.localeCompare(a.date));
+  const total=items.reduce((s,x)=>s+Number(x.amount),0);
+  $("incomeSummary").innerHTML=`<div><small>Entrate registrate nel periodo</small><strong>+ ${euro(total)}</strong></div><span>${items.length} ${items.length===1?"entrata":"entrate"}</span>`;
   $("incomeList").innerHTML=items.length?items.map(x=>`<div class="income-row"><div><b>${esc(x.description)}</b><small>${new Date(x.date+"T12:00:00").toLocaleDateString("it-IT")}</small></div><strong>+ ${euro(x.amount)}</strong><button class="delete" data-delete-income="${x.id}">✕</button></div>`).join(""):'<div class="empty">Nessuna entrata registrata in questo periodo.</div>';
   const recurring=incomeGroups().filter(x=>x.monthly);
   $("recurringIncome").innerHTML=recurring.length?`<div class="recurring-title">Ricorrenze riconosciute automaticamente</div>`+recurring.map(x=>`<div class="recurring-row"><div><b>${esc(x.label)}</b><small>Media ${euro(x.average)} · prossima attesa ${new Date(x.nextDate+"T12:00:00").toLocaleDateString("it-IT")}</small></div><span class="local-chip">Mensile</span></div>`).join(""):'<p class="forecast-note">Inserisci almeno due entrate simili, distanziate di circa un mese, per permettere al motore locale di riconoscere una ricorrenza.</p>';

@@ -3,6 +3,19 @@
 <body><main class="app">
 <header><div><div class="eyebrow">CONTROLLO SPESE PERSONALI</div><h1>My Budget</h1></div><div class="header-actions"><button id="importBtn" class="textbtn header-import">Importa backup</button><button id="exportBtn" class="iconbtn" aria-label="Esporta backup">⇩</button></div></header>
 <section class="summary"><div class="monthrow"><label for="month">Periodo</label><input id="month" type="month"></div><div class="muted">Speso questo mese</div><div class="big" id="spent">€0,00</div><div class="summaryline"><span>Budget totale</span><b id="budget">€0,00</b></div><div class="summaryline"><span>Disponibilità</span><b id="remaining">€0,00</b></div><div class="track"><i id="overallBar"></i></div><small id="overallPct">0% del budget utilizzato</small></section>
+<section class="income-panel">
+  <div class="sectionhead"><div><h2>Entrate</h2><p class="analysis-subtitle">Stipendio e altre entrate: le ricorrenze vengono riconosciute sul dispositivo.</p></div></div>
+  <div id="incomeSummary" class="income-summary"></div>
+  <form id="incomeForm" class="income-form">
+    <label>Importo (€)<input id="incomeAmount" type="number" min="0.01" step="0.01" placeholder="Es. 2.100,00" required></label>
+    <label>Data<input id="incomeDate" type="date" required></label>
+    <label>Descrizione<input id="incomeDescription" maxlength="70" placeholder="Es. Stipendio" required></label>
+    <button class="primary" type="submit">＋ Registra entrata</button>
+  </form>
+  <div id="incomeList" class="income-list"></div>
+  <div id="recurringIncome" class="recurring-income"></div>
+</section>
+
 <section><div class="sectionhead"><h2>I tuoi contenitori</h2><button class="textbtn" id="addCategory">＋ Categoria</button></div><div id="categories" class="cards"></div></section>
 <section class="analysis">
 <div class="sectionhead"><div><h2>Analisi delle spese</h2><p class="analysis-subtitle">Esplora come si distribuiscono le tue uscite.</p></div></div>
@@ -14,17 +27,7 @@
 <section><div class="sectionhead"><h2>Movimenti</h2><button class="textbtn" id="clearMonth">Svuota mese</button></div><div id="movements" class="movements"></div></section>
 
 
-<section class="income-panel">
-  <div class="sectionhead"><div><h2>Entrate</h2><p class="analysis-subtitle">Stipendio e altre entrate: le ricorrenze vengono riconosciute sul dispositivo.</p></div></div>
-  <form id="incomeForm" class="income-form">
-    <label>Importo (€)<input id="incomeAmount" type="number" min="0.01" step="0.01" placeholder="Es. 2.100,00" required></label>
-    <label>Data<input id="incomeDate" type="date" required></label>
-    <label>Descrizione<input id="incomeDescription" maxlength="70" placeholder="Es. Stipendio" required></label>
-    <button class="primary" type="submit">＋ Registra entrata</button>
-  </form>
-  <div id="incomeList" class="income-list"></div>
-  <div id="recurringIncome" class="recurring-income"></div>
-</section>
+
 <section class="ai-panel">
   <div class="sectionhead"><div><h2>MyBudget AI</h2><p class="analysis-subtitle">Analisi e previsioni elaborate localmente sul dispositivo.</p></div><span class="local-chip">OFFLINE AI</span></div>
   <div id="aiInsights"></div>

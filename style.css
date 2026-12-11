@@ -131,3 +131,10 @@
 .ai-recurring-list>div:last-child{border-bottom:0}
 .ai-recurring-list small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
 .ai-recurring-list strong{white-space:nowrap}
+
+/* Restore the income area near the top of the home screen */
+.income-panel{margin-top:22px;margin-bottom:26px}
+.income-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;margin:12px 0 15px;border-radius:13px;background:#102d2b;border:1px solid #20594d}
+.income-summary small{display:block;color:#a8c8c0;font-size:11px;margin-bottom:4px}
+.income-summary strong{display:block;color:#42D5A2;font-size:23px}
+.income-summary>span{font-size:11px;color:#a8c8c0;white-space:nowrap}
